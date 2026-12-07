@@ -31,6 +31,14 @@ const ruleIcons = [
 const activeActivityMember = ref(null)
 const newActivityListName = ref('')
 const newActivityDetails = ref({})
+const collapsedActivityLists = ref(new Set())
+
+function toggleActivityList(listId) {
+  const collapsed = new Set(collapsedActivityLists.value)
+  if (collapsed.has(listId)) collapsed.delete(listId)
+  else collapsed.add(listId)
+  collapsedActivityLists.value = collapsed
+}
 
 function activityListsFor(memberId) {
   return store.memberActivityLists
@@ -69,6 +77,7 @@ function openMemberActivities(member) {
   activeActivityMember.value = member
   newActivityListName.value = ''
   newActivityDetails.value = {}
+  collapsedActivityLists.value = new Set(activityListsFor(member.id).map((list) => list.id))
   store.error = ''
 }
 
@@ -474,7 +483,17 @@ async function handleAddRule() {
               <section v-for="list in activityListsFor(activeActivityMember.id)" :key="list.id"
                        class="overflow-hidden rounded-2xl border border-blue-100 bg-white">
                 <div class="flex items-center justify-between gap-3 border-b border-blue-50 bg-blue-50/50 px-3 py-3">
-                  <h3 class="text-sm font-bold text-gray-800">{{ list.name }}</h3>
+                  <button type="button" @click="toggleActivityList(list.id)"
+                          class="flex min-w-0 flex-1 items-center gap-2 text-left"
+                          :aria-expanded="!collapsedActivityLists.has(list.id)"
+                          :aria-label="`${collapsedActivityLists.has(list.id) ? 'Expand' : 'Collapse'} ${list.name}`">
+                    <svg class="h-4 w-4 flex-shrink-0 text-blue-500 transition-transform"
+                         :class="collapsedActivityLists.has(list.id) ? '' : 'rotate-90'"
+                         viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 0 1 .02-1.06L10.94 10 7.23 6.29a.75.75 0 1 1 1.06-1.06l4.24 4.24a.75.75 0 0 1 0 1.06l-4.24 4.24a.75.75 0 0 1-1.08 0Z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="truncate text-sm font-bold text-gray-800">{{ list.name }}</span>
+                  </button>
                   <button v-if="canManageMemberActivities(activeActivityMember)"
                           type="button" @click="store.removeMemberActivityList(list.id)"
                           class="rounded-lg px-2 py-1 text-xs font-semibold text-red-400 hover:bg-red-50 hover:text-red-600">
@@ -482,6 +501,7 @@ async function handleAddRule() {
                   </button>
                 </div>
 
+                <template v-if="!collapsedActivityLists.has(list.id)">
                 <form v-if="canManageMemberActivities(activeActivityMember)"
                       class="flex flex-col gap-2 border-b border-gray-100 p-3 sm:flex-row"
                       @submit.prevent="handleAddActivityDetail(list)">
@@ -527,6 +547,7 @@ async function handleAddRule() {
                     </button>
                   </div>
                 </div>
+                </template>
               </section>
             </div>
           </div>

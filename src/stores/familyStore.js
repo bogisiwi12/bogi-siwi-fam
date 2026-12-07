@@ -8,6 +8,7 @@ import {
   updateDoc,
   deleteDoc,
   getDoc,
+  getDocs,
   onSnapshot,
   orderBy,
   query,
@@ -40,6 +41,8 @@ const defaultShoppingItems = [
   { id: 'chicken-breast', name: 'Chicken breast', quantity: 1, category: 'Meat', done: false }
 ]
 
+const defaultShoppingCategories = ['Produce', 'Daily', 'Bakery', 'Meat', 'Frozen', 'Other']
+
 const seedData = [
   ['rules', defaultRules],
   ['tasks', defaultTasks],
@@ -58,6 +61,7 @@ export const useFamilyStore = defineStore('family', () => {
 
   // --- Shopping List ---
   const shoppingList = ref([])
+  const shoppingCategories = ref([])
 
   const loading = ref(false)
   const error = ref('')
@@ -70,6 +74,7 @@ export const useFamilyStore = defineStore('family', () => {
     ['rules', rules],
     ['tasks', tasks],
     ['shoppingItems', shoppingList],
+    ['shoppingCategories', shoppingCategories],
     ['memberActivityLists', memberActivityLists],
     ['memberActivities', memberActivities]
   ]
@@ -161,6 +166,7 @@ export const useFamilyStore = defineStore('family', () => {
       if (auth.isAuthenticated) {
         try {
           await seedFamilyDefaults()
+          if (auth.isAdmin || auth.isParent) await seedShoppingCategories()
         } catch (err) {
           console.error('Failed to seed default family data:', err)
         }
@@ -174,6 +180,18 @@ export const useFamilyStore = defineStore('family', () => {
     return initPromise
   }
 
+  async function seedShoppingCategories() {
+    const snapshot = await getDocs(collection(db, 'shoppingCategories'))
+    if (!snapshot.empty) return
+    await Promise.all(defaultShoppingCategories.map((name, index) =>
+      setDoc(doc(db, 'shoppingCategories', name.toLowerCase()), {
+        name,
+        order: index,
+        createdAt: serverTimestamp()
+      })
+    ))
+  }
+
   function dispose() {
     unbinders.forEach((unbind) => unbind())
     unbinders.length = 0
@@ -185,6 +203,7 @@ export const useFamilyStore = defineStore('family', () => {
     rules.value = []
     tasks.value = []
     shoppingList.value = []
+    shoppingCategories.value = []
     memberActivityLists.value = []
     memberActivities.value = []
   }
@@ -331,8 +350,22 @@ export const useFamilyStore = defineStore('family', () => {
     return persist(deleteDoc(doc(db, 'shoppingItems', id)), 'Removing shopping item')
   }
 
+  function addShoppingCategory(name) {
+    const normalized = name.trim()
+    if (!normalized || shoppingCategories.value.some((category) => category.name.toLowerCase() === normalized.toLowerCase())) return false
+    return persist(addDoc(collection(db, 'shoppingCategories'), {
+      name: normalized,
+      order: shoppingCategories.value.length,
+      createdAt: serverTimestamp()
+    }), 'Adding shopping category')
+  }
+
+  function removeShoppingCategory(id) {
+    return persist(deleteDoc(doc(db, 'shoppingCategories', id)), 'Removing shopping category')
+  }
+
   return {
-    members, rules, tasks, shoppingList, memberActivityLists, memberActivities,
+    members, rules, tasks, shoppingList, shoppingCategories, memberActivityLists, memberActivities,
     loading, error,
     pendingTasks, shoppingProgress,
     init, dispose,
@@ -341,6 +374,7 @@ export const useFamilyStore = defineStore('family', () => {
     addMemberActivity, toggleMemberActivity, removeMemberActivity,
     addRule, updateRule, removeRule,
     addTask, toggleTask, updateTask, removeTask,
-    addShoppingItem, toggleShoppingItem, updateShoppingItem, removeShoppingItem
+    addShoppingItem, toggleShoppingItem, updateShoppingItem, removeShoppingItem,
+    addShoppingCategory, removeShoppingCategory
   }
 })
