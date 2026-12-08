@@ -70,6 +70,7 @@ const activityForm = reactive({
   category: 'sightseeing',
   cost: 0,
   notes: '',
+  itemsNeededText: '',
   imageUrl: ''
 })
 
@@ -80,6 +81,7 @@ const activityEditForm = reactive({
   category: 'sightseeing',
   cost: 0,
   notes: '',
+  itemsNeededText: '',
   imageUrl: ''
 })
 
@@ -370,6 +372,7 @@ function openActivityForm(dayId) {
   activityForm.category = 'sightseeing'
   activityForm.cost = 0
   activityForm.notes = ''
+  activityForm.itemsNeededText = ''
   activityForm.imageUrl = ''
   activityFormError.value = ''
 }
@@ -514,13 +517,15 @@ async function addActivity(dayId) {
   if (!activityForm.title.trim()) return
 
   const id = await store.addActivity(selectedTrip.value.id, dayId, {
-    ...activityForm
+    ...activityForm,
+    itemsNeeded: activityForm.itemsNeededText.split('\n').map((item) => item.trim()).filter(Boolean).slice(0, 50)
   })
   if (!id) return
 
   activityForm.title = ''
   activityForm.location = ''
   activityForm.notes = ''
+  activityForm.itemsNeededText = ''
   activityForm.cost = 0
   activityForm.imageUrl = ''
   activityFormError.value = ''
@@ -541,6 +546,7 @@ function openActivityEdit(dayId, activity) {
   activityEditForm.category = activity.category || 'sightseeing'
   activityEditForm.cost = Number(activity.cost) || 0
   activityEditForm.notes = activity.notes || ''
+  activityEditForm.itemsNeededText = Array.isArray(activity.itemsNeeded) ? activity.itemsNeeded.join('\n') : ''
   activityEditForm.imageUrl = activity.imageUrl || ''
   activityEditError.value = ''
   nextTick(() => activityEditTitleEl.value?.focus())
@@ -560,7 +566,8 @@ async function saveActivity() {
 
   const { dayId, activity } = editingActivity.value
   const ok = await store.updateActivity(selectedTrip.value.id, dayId, activity.id, {
-    ...activityEditForm
+    ...activityEditForm,
+    itemsNeeded: activityEditForm.itemsNeededText.split('\n').map((item) => item.trim()).filter(Boolean).slice(0, 50)
   })
   if (!ok) {
     activityEditError.value = store.error
@@ -1130,6 +1137,9 @@ onUnmounted(() => {
                   <p v-if="activity.notes" class="mt-1 text-xs leading-relaxed text-gray-500">
                     {{ activity.notes }}
                   </p>
+                  <p v-if="activity.itemsNeeded?.length" class="mt-1 text-xs text-blue-600">
+                    🎒 Bring: {{ activity.itemsNeeded.join(', ') }}
+                  </p>
                   <div class="mt-2 flex items-center justify-between">
                     <span v-if="activity.cost" class="text-xs font-bold text-emerald-600">
                       {{ formatMoney(activity.cost, selectedTrip.currency) }}
@@ -1214,6 +1224,14 @@ onUnmounted(() => {
                   </option>
                 </select>
               </div>
+              <textarea
+                v-model="activityForm.itemsNeededText"
+                rows="3"
+                maxlength="5000"
+                aria-label="Items needed for this activity"
+                placeholder="Items needed (one per line, optional)"
+                class="w-full resize-y rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+              />
               <input
                 v-model="activityForm.title"
                 placeholder="What are you doing?"
@@ -1592,6 +1610,18 @@ onUnmounted(() => {
                   </option>
                 </select>
               </div>
+            </div>
+
+            <div>
+              <label class="text-xs font-bold uppercase tracking-wide text-gray-400">Items needed</label>
+              <textarea
+                v-model="activityEditForm.itemsNeededText"
+                rows="3"
+                maxlength="5000"
+                placeholder="One item per line"
+                class="mt-1 w-full resize-y rounded-xl border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+              />
+              <p class="mt-1 text-[11px] text-gray-400">These will appear automatically in this trip’s Items to bring list.</p>
             </div>
 
             <div>

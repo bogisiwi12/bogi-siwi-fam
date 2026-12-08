@@ -33,6 +33,12 @@ const allNavItems = [
         label: 'Booking Transactions',
         shortLabel: 'Bookings',
         icon: '🧾'
+      },
+      {
+        path: '/holiday/items',
+        label: 'Items to bring',
+        shortLabel: 'Items',
+        icon: String.fromCodePoint(0x1f392)
       }
     ]
   },

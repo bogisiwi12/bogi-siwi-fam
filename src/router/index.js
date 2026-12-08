@@ -27,6 +27,11 @@ const router = createRouter({
       component: () => import('@/views/HolidayBookingsView.vue')
     },
     {
+      path: '/holiday/items',
+      name: 'holiday-items',
+      component: () => import('@/views/HolidayItemsView.vue')
+    },
+    {
       path: '/finance',
       name: 'finance',
       component: () => import('@/views/FinanceView.vue'),

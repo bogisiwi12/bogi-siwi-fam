@@ -68,6 +68,8 @@ function normalizeActivity(payload) {
     category: ACTIVITY_CATEGORIES.includes(payload.category) ? payload.category : 'other',
     cost: Math.max(0, toNumber(payload.cost, 0)),
     notes: toText(payload.notes).slice(0, 300),
+    itemsNeeded: [...new Set((Array.isArray(payload.itemsNeeded) ? payload.itemsNeeded : [])
+      .map(toText).filter(Boolean).map((item) => item.slice(0, 100)))].slice(0, 50),
     imageUrl: toText(payload.imageUrl).slice(0, 1500)
   }
 }
@@ -98,6 +100,7 @@ export const useHolidayStore = defineStore('holiday', () => {
   const days = ref([])
   const activitiesByDay = ref({})
   const bookingsByActivity = ref({})
+  const packingItems = ref([])
 
   const loading = ref(false)
   const error = ref('')
@@ -105,6 +108,7 @@ export const useHolidayStore = defineStore('holiday', () => {
   let tripsUnbind = null
   let daysUnbind = null
   let bookingsUnbind = null
+  let packingUnbind = null
   let initPromise = null
   let activeTripId = null
   const dayUnbinders = new Map()
@@ -205,6 +209,14 @@ export const useHolidayStore = defineStore('holiday', () => {
     )
   }
 
+  function bindPackingItems(tripId) {
+    if (packingUnbind) packingUnbind()
+    const q = query(collection(db, 'itineraries', tripId, 'packingItems'), orderBy('createdAt'))
+    packingUnbind = onSnapshot(q, (snapshot) => {
+      packingItems.value = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }))
+    }, (err) => handleError('Loading items to bring', err))
+  }
+
   function watchTrip(tripId) {
     clearTrip()
     if (!tripId) return
@@ -220,6 +232,7 @@ export const useHolidayStore = defineStore('holiday', () => {
       (err) => handleError('Loading trip days', err)
     )
     bindBookings(tripId)
+    bindPackingItems(tripId)
   }
 
   function clearTrip() {
@@ -231,11 +244,13 @@ export const useHolidayStore = defineStore('holiday', () => {
       bookingsUnbind()
       bookingsUnbind = null
     }
+    if (packingUnbind) { packingUnbind(); packingUnbind = null }
     for (const unbind of dayUnbinders.values()) unbind()
     dayUnbinders.clear()
     days.value = []
     activitiesByDay.value = {}
     bookingsByActivity.value = {}
+    packingItems.value = []
     activeTripId = null
   }
 
@@ -427,6 +442,32 @@ export const useHolidayStore = defineStore('holiday', () => {
     )
   }
 
+  async function addPackingItem(tripId, name) {
+    const label = toText(name).slice(0, 100)
+    if (!label) return null
+    try {
+      const ref = await addDoc(collection(db, 'itineraries', tripId, 'packingItems'), {
+        name: label, checked: false, createdAt: serverTimestamp()
+      })
+      return ref.id
+    } catch (err) { handleError('Adding item to bring', err); return null }
+  }
+
+  function updatePackingItem(tripId, itemId, payload) {
+    const data = { name: toText(payload.name).slice(0, 100), checked: Boolean(payload.checked) }
+    return persist(updateDoc(doc(db, 'itineraries', tripId, 'packingItems', itemId), data), 'Updating item to bring')
+  }
+
+  function removePackingItem(tripId, itemId) {
+    return persist(deleteDoc(doc(db, 'itineraries', tripId, 'packingItems', itemId)), 'Removing item to bring')
+  }
+
+  function setPackingItemChecked(tripId, itemId, name, checked) {
+    return persist(setDoc(doc(db, 'itineraries', tripId, 'packingItems', itemId), {
+      name: toText(name).slice(0, 100), checked: Boolean(checked), createdAt: serverTimestamp()
+    }, { merge: true }), 'Updating item to bring')
+  }
+
   function dispose() {
     if (tripsUnbind) {
       tripsUnbind()
@@ -444,6 +485,7 @@ export const useHolidayStore = defineStore('holiday', () => {
     days,
     activitiesByDay,
     bookingsByActivity,
+    packingItems,
     loading,
     error,
     init,
@@ -460,6 +502,10 @@ export const useHolidayStore = defineStore('holiday', () => {
     updateActivity,
     removeActivity,
     saveBooking,
-    removeBooking
+    removeBooking,
+    addPackingItem,
+    updatePackingItem,
+    removePackingItem,
+    setPackingItemChecked
   }
 })
