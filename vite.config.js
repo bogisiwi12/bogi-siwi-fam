@@ -11,10 +11,18 @@ export default defineConfig({
     }
   },
   build: {
+    // Three.js's WebGL renderer is one upstream module. The scene imports it
+    // lazily and the resulting chunk is about 132 KB gzipped.
+    chunkSizeWarningLimit: 550,
     rolldownOptions: {
       output: {
         codeSplitting: {
           groups: [
+            {
+              name: 'three-vendor',
+              test: /node_modules[\\/]three[\\/]/,
+              priority: 25
+            },
             {
               name: 'firebase-firestore',
               test: /node_modules[\\/](@firebase[\\/]firestore|firebase[\\/]firestore)/,
