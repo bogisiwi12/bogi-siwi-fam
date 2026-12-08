@@ -5,11 +5,11 @@ import { computed } from 'vue'
 
 const store = useFamilyStore()
 const auth = useAuthStore()
-const canManage = computed(() => auth.isAdmin || auth.isParent)
-
-const recentTasks = computed(() =>
-  store.pendingTasks.slice(0, 4)
-)
+const todayKey = (() => {
+  const date = new Date()
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+})()
+const todaysReflections = computed(() => store.dailyReflections.filter((entry) => entry.date === todayKey))
 
 const today = new Date().toLocaleDateString('en-US', {
   weekday: 'long',
@@ -44,37 +44,29 @@ const today = new Date().toLocaleDateString('en-US', {
       </div>
       <div class="group bg-white/80 backdrop-blur rounded-2xl p-5 shadow-sm border border-blue-50 hover-lift anim-fade-up" style="--delay: 180ms">
         <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-100 to-emerald-50 flex items-center justify-center text-2xl mb-3 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6">
-          ✅
+          📖
         </div>
-        <p class="text-2xl font-extrabold text-gray-800">{{ store.pendingTasks.length }}</p>
-        <p class="text-xs text-gray-400">Pending Tasks</p>
+        <p class="text-2xl font-extrabold text-gray-800">{{ todaysReflections.length }}</p>
+        <p class="text-xs text-gray-400">Reflections Today</p>
       </div>
     </div>
 
     <div class="grid lg:grid-cols-2 gap-6">
-      <!-- Pending Tasks -->
+      <!-- Daily Reflections -->
       <div class="bg-white/80 backdrop-blur rounded-2xl p-6 shadow-sm border border-blue-50 hover-lift anim-fade-up" style="--delay: 180ms">
         <div class="flex items-center justify-between mb-4">
-          <h2 class="font-bold text-gray-800">✅ Pending Tasks</h2>
+          <h2 class="font-bold text-gray-800">📖 Daily Reflections</h2>
           <RouterLink to="/tasks" class="group text-xs font-semibold text-blue-500 hover:text-blue-700">
             View all <span class="inline-block transition-transform duration-300 group-hover:translate-x-1">→</span>
           </RouterLink>
         </div>
-        <div class="space-y-2">
-          <div v-for="(task, i) in recentTasks" :key="task.id"
-               class="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 transition-colors duration-300 anim-fade-up"
-               :style="{ '--delay': `${240 + i * 70}ms` }">
-            <button v-if="canManage" @click="store.toggleTask(task.id)"
-                    class="w-5 h-5 rounded-full border-2 border-blue-300 flex-shrink-0 transition-all duration-300 hover:border-blue-500 hover:bg-blue-100 hover:scale-110 active:scale-90" />
-            <span v-else
-                  class="w-5 h-5 rounded-full border-2 border-gray-200 bg-gray-50 flex-shrink-0" />
-            <div class="flex-1 min-w-0">
-              <p class="text-sm text-gray-700 truncate">{{ task.title }}</p>
-              <p class="text-xs text-gray-400">Assigned to {{ task.assignee }}</p>
-            </div>
-            <span class="text-xs font-bold text-cyan-500">+{{ task.points }}</span>
+        <div v-if="todaysReflections.length" class="space-y-3">
+          <div v-for="entry in todaysReflections.slice(0, 3)" :key="entry.id" class="rounded-xl bg-blue-50/60 p-3">
+            <p class="text-xs font-semibold text-blue-600">{{ entry.authorName }} · {{ entry.bibleReference }}</p>
+            <p class="mt-1 line-clamp-2 text-sm text-gray-600">{{ entry.reflection }}</p>
           </div>
         </div>
+        <p v-else class="text-sm text-gray-400">No reflections shared today yet.</p>
       </div>
 
       <!-- Shopping Progress -->

@@ -45,6 +45,17 @@ rules_version = '2';
 //   - points: int (required, 0-100)
 //   - createdAt: timestamp (optional, immutable)
 //
+// Collection: dailyReflections/{userId_YYYY-MM-DD}
+//   Access: read = signed-in users; writes = owning author
+//   - authorId: string (required, matches signed-in user and document ID)
+//   - authorName: string (required, 1-60)
+//   - date: string (required, YYYY-MM-DD)
+//   - bibleReference: string (required, 1-100)
+//   - scripture: string (required, 1-3000)
+//   - reflection: string (required, 1-5000)
+//   - createdAt: timestamp (required, immutable)
+//   - updatedAt: timestamp (required)
+//
 // Collection: memberActivityLists/{listId}
 //   Access: read = public (guest allowed); write = owning member only
 //   - memberId: string (required, matches the signed-in user's uid)
@@ -294,6 +305,19 @@ service cloud.firestore {
         && data.points is int && data.points >= 0 && data.points <= 100;
     }
 
+    function isValidDailyReflection(data, reflectionId) {
+      return data.keys().hasOnly(['authorId', 'authorName', 'date', 'bibleReference', 'scripture', 'reflection', 'createdAt', 'updatedAt'])
+        && data.authorId is string && data.authorId == request.auth.uid
+        && data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 60
+        && isValidIsoDate(data.date)
+        && reflectionId == data.authorId + '_' + data.date
+        && data.bibleReference is string && data.bibleReference.size() > 0 && data.bibleReference.size() <= 100
+        && data.scripture is string && data.scripture.size() > 0 && data.scripture.size() <= 3000
+        && data.reflection is string && data.reflection.size() > 0 && data.reflection.size() <= 5000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidMemberActivityList(data) {
       return data.keys().hasOnly(['memberId', 'name', 'createdAt'])
         && data.memberId is string && data.memberId == request.auth.uid
@@ -506,6 +530,20 @@ service cloud.firestore {
         && isValidTask(request.resource.data)
         && createdAtUnchanged();
       allow delete: if isAdminOrParent();
+    }
+
+    // Daily Bible reflections are shared with signed-in family members.
+    match /dailyReflections/{reflectionId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && isValidDailyReflection(request.resource.data, reflectionId);
+      allow update: if isSignedIn()
+        && resource.data.authorId == request.auth.uid
+        && request.resource.data.authorId == resource.data.authorId
+        && request.resource.data.date == resource.data.date
+        && request.resource.data.createdAt == resource.data.createdAt
+        && isValidDailyReflection(request.resource.data, reflectionId);
+      allow delete: if isSignedIn() && resource.data.authorId == request.auth.uid;
     }
 
     // =============================================================

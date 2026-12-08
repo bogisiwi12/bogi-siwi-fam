@@ -20,7 +20,7 @@ const isPublic = computed(() => !!route.meta.public)
 const allNavItems = [
   { path: '/', label: 'Dashboard', shortLabel: 'Home', icon: '🏠' },
   { path: '/members', label: 'Members & Rules', shortLabel: 'Members', icon: '👨‍👩‍👧‍👦' },
-  { path: '/tasks', label: 'Tasks & Chores', shortLabel: 'Tasks', icon: '✅' },
+  { path: '/tasks', label: 'Daily Reflection', shortLabel: 'Reflection', icon: '📖' },
   { path: '/shopping', label: 'Shopping', shortLabel: 'Shopping', icon: '🛒' },
   {
     path: '/holiday',

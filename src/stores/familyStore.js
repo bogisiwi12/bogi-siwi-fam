@@ -55,6 +55,7 @@ export const useFamilyStore = defineStore('family', () => {
   const rules = ref([])
   const memberActivityLists = ref([])
   const memberActivities = ref([])
+  const dailyReflections = ref([])
 
   // --- Tasks & Chores ---
   const tasks = ref([])
@@ -76,7 +77,8 @@ export const useFamilyStore = defineStore('family', () => {
     ['shoppingItems', shoppingList],
     ['shoppingCategories', shoppingCategories],
     ['memberActivityLists', memberActivityLists],
-    ['memberActivities', memberActivities]
+    ['memberActivities', memberActivities],
+    ['dailyReflections', dailyReflections]
   ]
 
   // --- Computed ---
@@ -173,6 +175,10 @@ export const useFamilyStore = defineStore('family', () => {
       }
 
       for (const [name, target] of bindings) {
+        if (name === 'dailyReflections' && !auth.isAuthenticated) {
+          markLoaded(name)
+          continue
+        }
         unbinders.push(bindCollection(name, target))
       }
     })()
@@ -206,6 +212,7 @@ export const useFamilyStore = defineStore('family', () => {
     shoppingCategories.value = []
     memberActivityLists.value = []
     memberActivities.value = []
+    dailyReflections.value = []
   }
 
   // --- Family member presentation ---
@@ -319,6 +326,23 @@ export const useFamilyStore = defineStore('family', () => {
     return persist(deleteDoc(doc(db, 'tasks', id)), 'Removing task')
   }
 
+  function saveDailyReflection(date, bibleReference, scripture, reflection) {
+    const auth = useAuthStore()
+    if (!auth.user?.uid) return false
+    const id = `${auth.user.uid}_${date}`
+    const existing = dailyReflections.value.find((entry) => entry.id === id)
+    return persist(setDoc(doc(db, 'dailyReflections', id), {
+      authorId: auth.user.uid,
+      authorName: auth.displayName,
+      date,
+      bibleReference: bibleReference.trim(),
+      scripture: scripture.trim(),
+      reflection: reflection.trim(),
+      createdAt: existing?.createdAt || serverTimestamp(),
+      updatedAt: serverTimestamp()
+    }), 'Saving daily reflection')
+  }
+
   // --- Shopping List ---
   function addShoppingItem(name, quantity, category) {
     return persist(
@@ -365,7 +389,7 @@ export const useFamilyStore = defineStore('family', () => {
   }
 
   return {
-    members, rules, tasks, shoppingList, shoppingCategories, memberActivityLists, memberActivities,
+    members, rules, tasks, shoppingList, shoppingCategories, memberActivityLists, memberActivities, dailyReflections,
     loading, error,
     pendingTasks, shoppingProgress,
     init, dispose,
@@ -374,6 +398,7 @@ export const useFamilyStore = defineStore('family', () => {
     addMemberActivity, toggleMemberActivity, removeMemberActivity,
     addRule, updateRule, removeRule,
     addTask, toggleTask, updateTask, removeTask,
+    saveDailyReflection,
     addShoppingItem, toggleShoppingItem, updateShoppingItem, removeShoppingItem,
     addShoppingCategory, removeShoppingCategory
   }
